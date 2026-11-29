@@ -1348,6 +1348,11 @@ window.__hkE = function(v){ return String(v == null ? '' : v).replace(/[&<>"']/g
   .slot.selected::before{background:var(--wine);}
   .slot.booked{color:#B8AFA2; background:#F3EEE6;}
   .slot.booked::before{background:#D8CFC0;}
+  /* 223: שעה תפוסה מסומנת גם בלי צבע — קו חוצה, מסגרת מקווקוות ושקיפות.
+   * ב-29.11 לקוחה בטלפון סמסונג עם מצב כהה של הדפדפן ראתה את כל השעות התפוסות
+   * כמו פנויות (הצבעים מתהפכים וההבדל נעלם), כשהייתה פנויה רק 14:30. */
+  .slot.booked{text-decoration:line-through; text-decoration-thickness:1.5px; opacity:.42; border-style:dashed;}
+  .slot.booked::before{opacity:.5;}
   .slot.evening-limited{color:#8A6D3B; background:#FBF6EC; border-style:dashed; border-color:#D9C79A;}
   .slot.evening-limited::before{background:#D9C79A;}
   .slot.evening-limited::after{content:'🌙'; position:absolute; top:2px; inset-inline-end:5px; font-size:10px;}
@@ -4243,6 +4248,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
             <label class="hk-consent"><input type="checkbox" id="marketingConsentInput"> <span>אשמח לקבל במייל עדכונים, מבצעים וברכות מהסלון. אפשר להסיר בכל רגע.</span></label>
                 <p class="hk-privacy-note">הפרטים נשמרים לצורך קביעת התורים והתזכורות בלבד. <a href="#" onclick="hkOpenLegal('privacy'); return false;">מדיניות הפרטיות</a></p>
                 <p style="font-size:11.5px; color:#6B6259; margin:6px 0 4px; line-height:1.5;">שימי לב: ביטול או שינוי מועד בפחות מ-24 שעות לפני התור עלול לחייב בתשלום.</p>
+            <div class="waitlist-box" id="bookingStep4Msg" role="alert" aria-live="assertive" style="display:none;"></div>
             <div class="step-nav">
               <button class="step-back" onclick="goToStep(3)">חזרה</button>
               <button class="cta" style="flex:1;" onclick="confirmBooking()">אישור תור</button>
@@ -5025,7 +5031,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-11-26 · 220';
+        window.__APP_BUILD = '2026-11-29 · 223';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -21659,9 +21665,25 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     if (!id) return getSiteUrl();
     return getSiteUrl().split('?')[0] + '?cancelWaitlist=' + encodeURIComponent(id);
   }
+  /* 222 (29.11, לקוחה של רותי בסרטון): כל הודעה של confirmBooking נכתבה ל-waitlistBox,
+   * שנמצא בשלב 3 (בחירת שעה) — מוסתר כשהיא בשלב 4. הכפתור חזר ל"אישור תור" בלי שום
+   * הודעה. עכשיו: ההודעה גם בשלב 4, מעל הכפתור, עם גלילה אליה. */
+  function hkBookMsg(html){
+    const wl = document.getElementById('waitlistBox');
+    if (wl) wl.innerHTML = html;
+    const st4 = document.getElementById('bstep-4');
+    const box = document.getElementById('bookingStep4Msg');
+    if (!box) return;
+    if (st4 && st4.classList.contains('active')){
+      box.innerHTML = html;
+      box.style.display = 'block';
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    }
+  }
   async function confirmBooking(){
+    { const b4 = document.getElementById('bookingStep4Msg'); if (b4){ b4.innerHTML = ''; b4.style.display = 'none'; } }
     if (!selectedSlot){
-      document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">לא נבחרה שעה פנויה ליום זה — יש לבחור יום אחר עם זמינות, או שירות/עובדת אחרת.</div>`;
+      hkBookMsg(`<div class="waitlist-prompt">לא נבחרה שעה פנויה ליום זה — יש לבחור יום אחר עם זמינות, או שירות/עובדת אחרת.</div>`);
       return;
     }
     const idInput = document.getElementById('bookingIdInput');
@@ -21688,7 +21710,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       if (serverIdentity.blocked){
         alert(buildBlockedBookingClientMessage());
         const wlBoxBlocked = document.getElementById('waitlistBox');
-        if (wlBoxBlocked) wlBoxBlocked.innerHTML = `<div class="waitlist-prompt">${buildBlockedBookingClientMessage()}</div>`;
+        hkBookMsg(`<div class="waitlist-prompt">${buildBlockedBookingClientMessage()}</div>`);
         return;
       }
       existingClientPre = {
@@ -21743,7 +21765,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     if (bookingBlockStatus.blocked){
       alert(buildBlockedBookingClientMessage());
       const wlBox = document.getElementById('waitlistBox');
-      if (wlBox) wlBox.innerHTML = `<div class="waitlist-prompt">${buildBlockedBookingClientMessage()}</div>`;
+      hkBookMsg(`<div class="waitlist-prompt">${buildBlockedBookingClientMessage()}</div>`);
       return;
     }
     const firstNameInput = document.getElementById('bookingFirstNameInput');
@@ -21844,7 +21866,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       });
       if (resolvedStaffIndex === undefined){
         if (typeof renderAvailableSlots === 'function') renderAvailableSlots();
-        document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">מצטערים, אף עובדת מתאימה כבר לא פנויה בשעה זו — היא נתפסה ממש עכשיו. נא לבחור שעה פנויה אחרת מהרשימה המעודכנת.</div>`;
+        hkBookMsg(`<div class="waitlist-prompt">מצטערים, אף עובדת מתאימה כבר לא פנויה בשעה זו — היא נתפסה ממש עכשיו. נא לבחור שעה פנויה אחרת מהרשימה המעודכנת.</div>`);
         return;
       }
     } else {
@@ -21855,7 +21877,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         && getEffectiveDayWindows(dayInfo, bookingSelectedDate).some(([s, e]) => slotStartMin >= s && slotEndMin <= e);
       if (!stillOpen){
         if (typeof renderAvailableSlots === 'function') renderAvailableSlots();
-        document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">מצטערים, היום הזה נסגר ממש עכשיו ואי אפשר יותר לקבוע בו תור. נא לבחור יום אחר.</div>`;
+        hkBookMsg(`<div class="waitlist-prompt">מצטערים, היום הזה נסגר ממש עכשיו ואי אפשר יותר לקבוע בו תור. נא לבחור יום אחר.</div>`);
         return;
       }
     }
@@ -21867,7 +21889,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     }) || getBlockedRangesForStaff(bookingSelectedDate, resolvedStaffIndex).some(([bs, be]) => !(slotEndMin <= bs || slotStartMin >= be));
     if (slotNowTaken){
       if (typeof renderAvailableSlots === 'function') renderAvailableSlots();
-      document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">מצטערים, השעה הזו נתפסה ממש עכשיו על ידי מישהי אחרת. נא לבחור שעה פנויה אחרת מהרשימה המעודכנת.</div>`;
+      hkBookMsg(`<div class="waitlist-prompt">מצטערים, השעה הזו נתפסה ממש עכשיו על ידי מישהי אחרת. נא לבחור שעה פנויה אחרת מהרשימה המעודכנת.</div>`);
       return;
     }
     const svc = getBookingSvc();
@@ -21880,7 +21902,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     const existingClientNameForOverlap = existingClient ? existingClient.name : clientNameVal;
     if (!runningOnPublicData && clientHasOverlappingAppointment(existingClientNameForOverlap, dateKeyForSlot, slotStartMin, slotEndMin, null)){
       if (typeof renderAvailableSlots === 'function') renderAvailableSlots();
-      document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">כבר קיים תור על שמך שחופף לשעה הזו. אם זו טעות, אפשר לבדוק ב"התור שלי" או ליצור איתנו קשר.</div>`;
+      hkBookMsg(`<div class="waitlist-prompt">כבר קיים תור על שמך שחופף לשעה הזו. אם זו טעות, אפשר לבדוק ב"התור שלי" או ליצור איתנו קשר.</div>`);
       return;
     }
     if (!(existingClient && existingClient.email)){
@@ -21911,7 +21933,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       const futureApptsForClient = weekAppointments.filter(a => a && a.client === existingClient.name && !isApptInThePast(a));
       const sameDaySameSvcConflict = futureApptsForClient.find(a => a.date === targetDateStr && a.service === currentSvcName);
       if (sameDaySameSvcConflict && sameDaySameSvcConflict.time === selectedSlot){
-        document.getElementById('waitlistBox').innerHTML = `<div class="waitlist-prompt">כבר קיים לך תור זהה בדיוק באותה שעה. יש לבחור שעה אחרת.</div>`;
+        hkBookMsg(`<div class="waitlist-prompt">כבר קיים לך תור זהה בדיוק באותה שעה. יש לבחור שעה אחרת.</div>`);
         return;
       }
       if (sameDaySameSvcConflict){
@@ -22033,7 +22055,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         const msg = (apiResult && apiResult.error) || 'התור לא נקבע. נא לנסות שוב.';
         if (apiResult && apiResult.slotTaken && typeof renderAvailableSlots === 'function') renderAvailableSlots();
         const wlBox = document.getElementById('waitlistBox');
-        if (wlBox) wlBox.innerHTML = `<div class="waitlist-prompt">${msg}</div>`;
+        hkBookMsg(`<div class="waitlist-prompt">${msg}</div>`);
         undoLocalClientChanges();
         currentBookedAppointment = null;
         return;
