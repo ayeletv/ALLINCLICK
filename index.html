@@ -7,7 +7,7 @@
 <!-- גרסת הקובץ. חייבת להישאר בתחילת הקובץ (ב-1,500 הבתים הראשונים): יומן
      פתוח קורא רק אותם כדי לדעת אם הועלתה גרסה חדשה, ומתרענן לבד. לעדכן יחד
      עם window.__APP_BUILD בכל העלאה. -->
-<meta name="app-build" content="2026-11-23 · 218">
+<meta name="app-build" content="2026-12-08 · 224">
 <script>
   /* 216: באתר של רותי (rutizolberg.com) — תוסף הנגישות של accessible.org.il במקום הכפתור
    * הכחול שלנו (nagish.js). בכל שאר העסקים הכול כמו קודם. ההגדרות שמישהי שמרה
@@ -5031,7 +5031,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-11-29 · 223';
+        window.__APP_BUILD = '2026-12-08 · 224';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -21680,6 +21680,34 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
     }
   }
+  /* 224: after a failed "book" call - did the appointment get booked anyway?
+   * Returns { checked:true, appt } when found, { checked:true } when surely not there,
+   * { checked:false } when the check itself could not reach the server. */
+  async function hkFindBookedAppt(typedId, clientIndex, want){
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    let checkedOnce = false;
+    for (const delay of [2000, 4000]){
+      await wait(delay);
+      let res = null;
+      try {
+        // at most 15s per check: a filtered line can fall back to the queue (30s)
+        res = await Promise.race([
+          callClientApi('myAppointments', {
+            id: typedId,
+            clientIndex: (clientIndex === null || clientIndex === undefined) ? undefined : clientIndex,
+          }),
+          wait(15000).then(() => null),
+        ]);
+      } catch (e) { res = null; }
+      if (!res || res.error) { if (!checkedOnce) break; continue; }
+      try {
+        checkedOnce = true;
+        const hit = (res.appointments || []).find(a => a && a.date === want.date && a.time === want.time && a.status !== 'cancelled');
+        if (hit) return { checked: true, appt: hit };
+      } catch (e) {}
+    }
+    return { checked: checkedOnce };
+  }
   async function confirmBooking(){
     { const b4 = document.getElementById('bookingStep4Msg'); if (b4){ b4.innerHTML = ''; b4.style.display = 'none'; } }
     if (!selectedSlot){
@@ -22025,9 +22053,15 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       reminderChannels: reminderChannels
     };
     let serverSentNotifications = false;
+    let bookedNote = '';   // 224: shown on the success screen (already booked / verified)
     if (bookingGoesThroughServer()){
       let apiResult = null;
       if (confirmBtnEl){ confirmBtnEl.disabled = true; confirmBtnEl.textContent = 'קובעת את התור...'; }
+      // 224 (Rachel B., 11.12): the answer was lost, the site said "not booked", the retry got
+      // "slot taken" (by herself) and she booked a second time. A fixed key per form + slot lets
+      // the server recognise a repeat and return the existing appointment.
+      if (!window.__hkBookKeyBase) window.__hkBookKeyBase = 'bk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const bookingKey = window.__hkBookKeyBase + '|' + currentBookedAppointment.date + '|' + currentBookedAppointment.time + '|' + currentBookedAppointment.staff;
       try {
         apiResult = await callClientApi('book', {
           id: idInput.value,
@@ -22043,12 +22077,28 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
           // 198: המקום של כל טיפול ברשימה — רק לשרת, לא נשמר בתור
           appointment: Object.assign({}, currentBookedAppointment, { services: (currentBookedAppointment.services || []).map((o, k) => Object.assign({}, o, { idx: svcObjsForAppt[k] ? services.indexOf(svcObjsForAppt[k]) : -1 })) }),
           siteUrl: getSiteUrl(),
+          bookingKey,   // 224
         });
       } catch (err) {
         console.error('Booking through the server failed:', err);
-        apiResult = runningOnPublicData
-          ? { ok: false, error: 'לא הצלחנו לקבוע את התור כרגע. נא לנסות שוב בעוד רגע — התור עדיין לא נקבע.' }
-          : { ok: true, appointment: currentBookedAppointment, __fallback: true };
+        if (runningOnPublicData){
+          // 224: the request may have reached the server. Check before saying anything.
+          if (confirmBtnEl) confirmBtnEl.textContent = 'בודקת אם התור נקבע...';
+          const found = await hkFindBookedAppt(idInput.value, serverIdentityPick, currentBookedAppointment);
+          if (found && found.appt){
+            apiResult = { ok: true, appointment: Object.assign({}, currentBookedAppointment, { id: found.appt.id, status: found.appt.status || 'pending' }) };
+            bookedNote = 'בדקנו מול המערכת: התור שלך נקבע. אין צורך לקבוע שוב.';
+          } else if (found && found.checked){
+            apiResult = { ok: false, error: 'התור לא נקבע. אפשר ללחוץ שוב על "אישור תור".' };
+          } else {
+            apiResult = { ok: false, error: 'לא קיבלנו תשובה מהמערכת, ולכן ייתכן שהתור <b>כן נקבע</b>. אפשר ללחוץ שוב על "אישור תור": אם התור כבר נקבע, נראה לך אותו ולא ייקבע תור נוסף. אפשר גם לבדוק ב"יש לי תור קיים".' };
+          }
+        } else {
+          apiResult = { ok: true, appointment: currentBookedAppointment, __fallback: true };
+        }
+      }
+      if (apiResult && apiResult.ok && apiResult.alreadyBooked){
+        bookedNote = 'התור הזה כבר נקבע לך קודם. לא נקבע תור נוסף.';
       }
       if (confirmBtnEl){ confirmBtnEl.disabled = false; confirmBtnEl.textContent = confirmBtnOrigText || 'אישור תור'; }
       if (!apiResult || !apiResult.ok){
@@ -22061,6 +22111,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         return;
       }
       currentBookedAppointment = apiResult.appointment;
+      window.__hkBookKeyBase = null;   // 224: next booking gets a new key
       // 180: זוהתה לפי טלפון — השרת מחזיר את התור עם teudatZehut:null, ו"ביטול תור"
       // ממסך ההצלחה נשלח בלי זיהוי ("לא נמצאה לקוחה"). זוכרים בזיכרון הדף בלבד
       // במה היא הזדהתה (לא ב-weekAppointments ולא בענן).
@@ -22097,6 +22148,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       <div class="booked-banner" role="status">
         <div class="booked-banner-icon" aria-hidden="true">✓</div>
         <div class="booked-banner-title">התור נקבע בהצלחה!</div>
+        ${bookedNote ? '<div class="booked-banner-sub" style="font-weight:700;">' + bookedNote + '</div>' : ''}
         ${customerEmail ? '<div class="booked-banner-sub">אישור נשלח גם למייל שלך</div>' : ''}
       </div>
       <h4>${svc ? svc.name : 'שירות'}</h4>
