@@ -7,7 +7,7 @@
 <!-- גרסת הקובץ. חייבת להישאר בתחילת הקובץ (ב-1,500 הבתים הראשונים): יומן
      פתוח קורא רק אותם כדי לדעת אם הועלתה גרסה חדשה, ומתרענן לבד. לעדכן יחד
      עם window.__APP_BUILD בכל העלאה. -->
-<meta name="app-build" content="2026-12-08 · 224">
+<meta name="app-build" content="2026-12-09 · 225">
 <script>
   /* 216: באתר של רותי (rutizolberg.com) — תוסף הנגישות של accessible.org.il במקום הכפתור
    * הכחול שלנו (nagish.js). בכל שאר העסקים הכול כמו קודם. ההגדרות שמישהי שמרה
@@ -5031,7 +5031,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-12-08 · 224';
+        window.__APP_BUILD = '2026-12-09 · 225';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -22205,14 +22205,35 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   function firstNameOfFull(fullName){
     return String(fullName || '').trim().split(/\s+/)[0] || '';
   }
+  /* 225 (client of Ruti, 09.12): the calendar event was titled only "אפילציה 15 דק'",
+   * without the business. Now: "תור אצל רותי זולברג – אפילציה", with staff, phone and address. */
+  function hkCalTitle(service){
+    const biz = String((typeof branding !== 'undefined' && branding && branding.name) || '').trim();
+    const svcName = String(service || '').trim();
+    if (biz) return 'תור אצל ' + biz + (svcName ? ' – ' + svcName : '');
+    return svcName ? 'תור – ' + svcName : 'תור';
+  }
+  function hkCalDetails(staffName){
+    const b = (typeof branding !== 'undefined' && branding) || {};
+    const lines = [];
+    if (staffName) lines.push('אצל ' + staffName);
+    if (b.phone) lines.push('טלפון: ' + b.phone);
+    if (b.address) lines.push('כתובת: ' + b.address);
+    return lines.join('\n');
+  }
+  function hkCalLocation(){
+    const b = (typeof branding !== 'undefined' && branding) || {};
+    return String(b.address || '').trim();
+  }
   function buildGoogleCalendarUrl(date, timeStr, durationMin, title, staffName){
     const [h, m] = timeStr.split(':').map(Number);
     const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
     const end = new Date(start.getTime() + durationMin * 60000);
     const fmt = (d) => d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0')
       + 'T' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0') + '00';
-    const details = staffName ? encodeURIComponent('תור אצל ' + staffName) : '';
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${fmt(start)}/${fmt(end)}&details=${details}`;
+    const details = encodeURIComponent(hkCalDetails(staffName));
+    const loc = hkCalLocation();
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(hkCalTitle(title))}&dates=${fmt(start)}/${fmt(end)}&details=${details}` + (loc ? '&location=' + encodeURIComponent(loc) : '');
   }
   function buildIcsDataUrl(date, timeStr, durationMin, title, staffName){
     const [h, m] = timeStr.split(':').map(Number);
@@ -22230,8 +22251,9 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       'DTSTAMP:' + fmtUtc(new Date()),
       'DTSTART:' + fmtUtc(start),
       'DTEND:' + fmtUtc(end),
-      'SUMMARY:' + escapeIcsText(title),
-      'DESCRIPTION:' + escapeIcsText(staffName ? ('תור אצל ' + staffName) : ''),
+      'SUMMARY:' + escapeIcsText(hkCalTitle(title)),
+      'DESCRIPTION:' + escapeIcsText(hkCalDetails(staffName)),
+      'LOCATION:' + escapeIcsText(hkCalLocation()),
       'END:VEVENT',
       'END:VCALENDAR'
     ];
@@ -23320,6 +23342,10 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   }
   function refreshOwnerAccessCodeFromCloud(){
     if (typeof CLOUD_DOC === 'undefined' || !CLOUD_DOC) return Promise.resolve();
+    // 225 (Ayelet, 09.12): opening a protected tab downloaded the whole business doc
+    // (~700KB, up to 8s) before asking for the code. Once the data is loaded, the code in
+    // memory is kept fresh by applyCloudData (poll / tab return), so ask right away.
+    if (cloudLoadComplete) return Promise.resolve();
     return Promise.race([
       CLOUD_DOC.get(),
       new Promise(resolve => setTimeout(() => resolve(null), 8000))
