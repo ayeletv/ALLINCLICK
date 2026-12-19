@@ -7,7 +7,7 @@
 <!-- גרסת הקובץ. חייבת להישאר בתחילת הקובץ (ב-1,500 הבתים הראשונים): יומן
      פתוח קורא רק אותם כדי לדעת אם הועלתה גרסה חדשה, ומתרענן לבד. לעדכן יחד
      עם window.__APP_BUILD בכל העלאה. -->
-<meta name="app-build" content="2026-12-09 · 226">
+<meta name="app-build" content="2026-12-19 · 228">
 <script>
   /* 216: באתר של רותי (rutizolberg.com) — תוסף הנגישות של accessible.org.il במקום הכפתור
    * הכחול שלנו (nagish.js). בכל שאר העסקים הכול כמו קודם. ההגדרות שמישהי שמרה
@@ -5031,7 +5031,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-12-09 · 226';
+        window.__APP_BUILD = '2026-12-19 · 228';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -5786,6 +5786,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       <div class="appt-detail-row"><span class="appt-detail-label">תאריך</span><span class="appt-detail-value" id="apptDetailDate"></span></div>
       <div class="appt-detail-row"><span class="appt-detail-label">שעת התור</span><span class="appt-detail-value" id="apptDetailTime"></span></div>
       <div class="appt-detail-row"><span class="appt-detail-label">משך הטיפול</span><span class="appt-detail-value" id="apptDetailDuration"></span></div>
+      <div class="appt-detail-row"><span class="appt-detail-label">שעת סיום</span><span class="appt-detail-value" id="apptDetailEndTime"></span></div>
       <div class="appt-detail-row" id="apptDetailCreatedRow" style="display:none"><span class="appt-detail-label">נוסף בתאריך ובשעה</span><span class="appt-detail-value" id="apptDetailCreated"></span></div>
       <div class="appt-detail-row" id="apptDetailCreatedByRow" style="display:none"><span class="appt-detail-label">נקבע ע״י</span><span class="appt-detail-value" id="apptDetailCreatedBy"></span></div>
       <div class="appt-detail-row" id="apptDetailChangesRow" style="display:none"><span class="appt-detail-label">שינויים</span><span class="appt-detail-value" id="apptDetailChanges" style="white-space:pre-wrap;"></span></div>
@@ -8649,6 +8650,13 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     document.getElementById('apptDetailTime').textContent = appt.time || '—';
     const durationEl = document.getElementById('apptDetailDuration');
     if (durationEl) durationEl.textContent = (Number(appt.dur) > 0 ? Number(appt.dur) + ' דקות' : 'לא צוין');
+    /* 228 (איילת, 19.12): שעת סיום מתחת לשעת ההתחלה ולמשך */
+    const endTimeEl = document.getElementById('apptDetailEndTime');
+    if (endTimeEl){
+      const m = /^(\d{1,2}):(\d{2})/.exec(String(appt.time || ''));
+      const d = Number(appt.dur);
+      endTimeEl.textContent = (m && d > 0) ? minutesToTimeGlobal((Number(m[1]) * 60 + Number(m[2]) + d) % 1440) : '—';
+    }
     // מתי נוסף: מהשדה, ואם אין (תורים שנקבעו דרך השרת לפני 15.10.2026) —
     // מהחותמת שבמזהה התור (appt_<ms>_...), שקיימת בכל תור חדש.
     let createdRaw = appt.createdAt || appt.addedAt || appt.created_at || '';
@@ -21668,6 +21676,42 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   /* 222 (29.11, לקוחה של רותי בסרטון): כל הודעה של confirmBooking נכתבה ל-waitlistBox,
    * שנמצא בשלב 3 (בחירת שעה) — מוסתר כשהיא בשלב 4. הכפתור חזר ל"אישור תור" בלי שום
    * הודעה. עכשיו: ההודעה גם בשלב 4, מעל הכפתור, עם גלילה אליה. */
+  /* 228 (איילת, 19.12): "כל שגיאה צריכה להופיע. אם לא מצליחים לקבוע תור, חובה להגיד ללקוחה למה."
+   * confirmBooking עוטפת את הקביעה: אם התור לא נקבע, והלקוחה לא ביטלה בעצמה ולא קיבלה הודעה מעל
+   * הכפתור, מופיעה מעל הכפתור הסיבה (גם כשהשגיאה נכתבה ליד שדה שלא רואים, או בחלק מוסתר),
+   * וגם כשמשהו נכשל באמצע (חריגה בקוד). */
+  let hkBookUserCancelled = false;
+  async function confirmBooking(){
+    hkBookUserCancelled = false;
+    let threw = null;
+    try { await confirmBookingInner(); }
+    catch (e){
+      threw = e;
+      console.error('confirmBooking failed:', e);
+      try { reportDiag('book-exception', { key: String((e && e.message) || e).slice(0, 120) }); } catch (_) {}
+    }
+    const btn = document.querySelector('[onclick="confirmBooking()"]');
+    if (btn && btn.disabled){ btn.disabled = false; btn.textContent = 'אישור תור'; }
+    const apptEl = document.getElementById('myAppointment');
+    if (!threw && apptEl && apptEl.style.display === 'block') return;   // נקבע
+    if (!threw && hkBookUserCancelled) return;                         // היא בחרה לא להמשיך
+    const box = document.getElementById('bookingStep4Msg');
+    if (!threw && box && box.style.display !== 'none' && box.textContent.trim()) return;   // כבר הוסבר מעל הכפתור
+    const errIds = ['bookingIdError', 'bookingNameError', 'bookingPhoneError', 'bookingNewTzError',
+                    'reminderChoiceError', 'ftpEmailError', 'reminderEmailError'];
+    const texts = [];
+    errIds.forEach(id => {
+      const el = document.getElementById(id);
+      const t = el && el.style.display === 'block' ? el.textContent.trim() : '';
+      if (t && texts.indexOf(t) === -1) texts.push(t);
+    });
+    let msg;
+    if (threw) msg = 'משהו השתבש והתור לא נקבע. נא לנסות שוב, ואם זה חוזר, ליצור איתנו קשר.';
+    else if (texts.length) msg = 'התור עוד לא נקבע: ' + texts.join(' · ');
+    else msg = 'התור לא נקבע. נא לבדוק את הפרטים למעלה ולנסות שוב, ואם זה חוזר, ליצור איתנו קשר.';
+    hkBookMsg(`<div class="waitlist-prompt">${__hkE(msg)}</div>`);
+    if (!threw && !texts.length){ try { reportDiag('book-silent', { key: 'no-reason' }); } catch (_) {} }
+  }
   function hkBookMsg(html){
     const wl = document.getElementById('waitlistBox');
     if (wl) wl.innerHTML = html;
@@ -21708,7 +21752,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     }
     return { checked: checkedOnce };
   }
-  async function confirmBooking(){
+  async function confirmBookingInner(){
     { const b4 = document.getElementById('bookingStep4Msg'); if (b4){ b4.innerHTML = ''; b4.style.display = 'none'; } }
     if (!selectedSlot){
       hkBookMsg(`<div class="waitlist-prompt">לא נבחרה שעה פנויה ליום זה — יש לבחור יום אחר עם זמינות, או שירות/עובדת אחרת.</div>`);
@@ -21726,6 +21770,26 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     }
     idErrorEl.style.display = 'none';
     idInput.style.borderColor = '';
+    /* 227 (לקוחה של רותי, 19.12, סרטון מאייפון): הטלפון כבר היה כתוב בשדה, אבל בלי
+     * הקלדה (הדפדפן מילא אותו מחדש אחרי רענון), ולכן לא נשאלה זהות מהשרת. בלי זהות
+     * היא נחשבה חדשה, וההודעה "יש להזין שם" נכתבה בתוך חלק מוסתר: הכפתור לא עשה
+     * כלום. עכשיו: אם השרת עוד לא נשאל על המספר הזה, שואלים כאן ומציגים את התוצאה. */
+    if (runningOnPublicData && !(serverIdentity && String(serverIdentity.id || '') === typedDigits && !serverIdentity.__failed)){
+      showIdentityChecking();
+      const freshId = await fetchServerIdentity(typedDigits);
+      if ((idInput.value || '').replace(/[^0-9]/g, '') !== typedDigits) return;
+      serverIdentity = freshId; hkSyncConsentBox(); serverIdentitySeq++;
+      applyServerIdentityToBookingForm();
+      if (!(freshId && freshId.found)){
+        hkBookMsg(`<div class="waitlist-prompt">נא להשלים את הפרטים שהופיעו למעלה, ואז ללחוץ שוב על "אישור תור".</div>`);
+        const regShown = document.getElementById('newClientRegistration');
+        const choiceShown = document.getElementById('bookingIdentityChoice');
+        const target = (choiceShown && choiceShown.style.display !== 'none') ? choiceShown
+          : (regShown && regShown.style.display !== 'none') ? regShown : null;
+        if (target){ try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+        return;
+      }
+    }
     let existingClientPre = idResolved.client;
     if (!existingClientPre && !runningOnPublicData && localBookingMatch){
       const lbmPhone = String(localBookingMatch.phone || '').replace(/[^0-9]/g, '');
@@ -21966,12 +22030,12 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       }
       if (sameDaySameSvcConflict){
         const proceed = confirm(`שימי לב: יש לך כבר תור ל${sameDaySameSvcConflict.service} באותו יום (${sameDaySameSvcConflict.time}). להמשיך ולקבוע תור נוסף?`);
-        if (!proceed) return;
+        if (!proceed){ hkBookUserCancelled = true; return; }
       }
       const sameDayOtherSvcConflict = futureApptsForClient.find(a => a.date === targetDateStr);
       if (sameDayOtherSvcConflict && (!sameDaySameSvcConflict || sameDayOtherSvcConflict.id !== sameDaySameSvcConflict.id)){
         const proceed = confirm(`שימי לב: יש לך כבר תור נוסף באותו יום (${sameDayOtherSvcConflict.time}). להמשיך ולקבוע גם את התור הזה?`);
-        if (!proceed) return;
+        if (!proceed){ hkBookUserCancelled = true; return; }
       }
       const prevDate = new Date(bookingSelectedDate);
       prevDate.setDate(prevDate.getDate() - 1);
@@ -21980,7 +22044,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       const adjacentConflict = futureApptsForClient.find(a => a.date === fmt(prevDate) || a.date === fmt(nextDate));
       if (adjacentConflict){
         const proceed = confirm(`שימי לב: יש לך כבר תור נוסף ל${adjacentConflict.service} בתאריך ${formatDateDMY(adjacentConflict.date)} (${adjacentConflict.time}). להמשיך ולקבוע גם את התור הזה?`);
-        if (!proceed) return;
+        if (!proceed){ hkBookUserCancelled = true; return; }
       }
     }
     let customerEmail = '';
@@ -22292,6 +22356,14 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       d.classList.toggle('active', parseInt(d.dataset.step) === n);
     });
     if (n === 4) warmClientApi();
+    /* 227: מספר שכבר כתוב בשדה (מילוי מחדש של הדפדפן) — לזהות אותו גם בלי הקלדה */
+    if (n === 4 && runningOnPublicData){
+      const idEl = document.getElementById('bookingIdInput');
+      const d = ((idEl && idEl.value) || '').replace(/[^0-9]/g, '');
+      if (d && !(serverIdentity && String(serverIdentity.id || '') === d) && typeof lookupIdentityOnServer === 'function'){
+        lookupIdentityOnServer(d);
+      }
+    }
   }
   async function rescheduleAppointment(){
     const rescheduleAppt = currentBookedAppointment;
