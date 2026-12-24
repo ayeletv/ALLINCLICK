@@ -1282,6 +1282,13 @@ window.__hkE = function(v){ return String(v == null ? '' : v).replace(/[&<>"']/g
   .svc-card.selected span:last-child{color:var(--wine);}
   .mb-svc-chip-row{display:flex; flex-direction:column; gap:8px;}
   .mb-svc-empty{font-size:12.5px; color:#6B6259; padding:2px 2px 4px;}
+  /* 229: חיפוש טיפול בתוך קטגוריה */
+  .svc-search-wrap{margin:6px 0 8px; position:relative;}
+  .svc-search-input{width:100%; box-sizing:border-box; padding:10px 12px 10px 36px; border:1px solid rgba(0,0,0,.25); border-radius:10px; font-size:16px; background:#fff; color:#2B2420;}
+  .svc-search-input::-webkit-search-cancel-button{-webkit-appearance:none; display:none;}
+  .svc-search-input:focus{outline:2px solid #8A6A4F; outline-offset:1px;}
+  .svc-search-clear{position:absolute; left:6px; top:50%; transform:translateY(-50%); border:0; background:transparent; font-size:16px; line-height:1; padding:6px; cursor:pointer; color:#6B6259;}
+  .svc-search-empty{font-size:13.5px; color:#6B6259; padding:8px 2px;}
   .mb-svc-chip{
     display:flex; align-items:center; justify-content:space-between; gap:10px;
     background:#FBEFEF; border:1.5px solid var(--wine);
@@ -4143,6 +4150,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
                 <button class="cta" style="flex:1;" onclick="goToBookingStep2()">המשך</button>
               </div>
               <div class="label" id="catServicesLabel" role="heading" aria-level="3" tabindex="-1" style="margin-top:12px;">בחירת שירות</div>
+              <div class="svc-search-wrap" id="custSvcSearchWrap" style="display:none;"><input type="search" id="custSvcSearch" class="svc-search-input" placeholder="חיפוש טיפול (למשל: מפשעה)" aria-label="חיפוש טיפול בקטגוריה" autocomplete="off" enterkeyhint="search"><button type="button" class="svc-search-clear" data-svc-search-clear="cust" aria-label="ניקוי החיפוש" style="display:none;">✕</button></div>
               <div id="custSvcList"></div>
               
               <button type="button" class="cat-back-btn bk-add-more-btn" onclick="showCategoryGrid()">+ הוספת טיפול נוסף</button>
@@ -5031,7 +5039,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-12-19 · 228';
+        window.__APP_BUILD = '2026-12-24 · 229';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -5552,6 +5560,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       <div id="frCatServicesView" style="display:none;">
         <button type="button" class="cat-back-btn" onclick="showFrCategoryGrid()">‹ חזרה לקטגוריות</button>
         <div class="label" id="frCatServicesLabel" style="margin:6px 0;"></div>
+        <div class="svc-search-wrap" id="frSvcSearchWrap" style="display:none;"><input type="search" id="frSvcSearch" class="svc-search-input" placeholder="חיפוש טיפול (למשל: מפשעה)" aria-label="חיפוש טיפול בקטגוריה" autocomplete="off" enterkeyhint="search"><button type="button" class="svc-search-clear" data-svc-search-clear="fr" aria-label="ניקוי החיפוש" style="display:none;">✕</button></div>
         <div id="frSvcList" style="display:flex; flex-direction:column; gap:8px;"></div>
         <button type="button" class="cat-back-btn fr-add-more-btn" onclick="showFrCategoryGrid()">+ הוספת טיפול נוסף</button>
       </div>
@@ -5715,6 +5724,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
           <div id="mbCatServicesView" style="display:none;">
             <button type="button" class="cat-back-btn" onclick="showMbCategoryGrid()">‹ חזרה לקטגוריות</button>
             <div class="label" id="mbCatServicesLabel" style="margin:6px 0;"></div>
+            <div class="svc-search-wrap" id="mbSvcSearchWrap" style="display:none;"><input type="search" id="mbSvcSearch" class="svc-search-input" placeholder="חיפוש טיפול (למשל: מפשעה)" aria-label="חיפוש טיפול בקטגוריה" autocomplete="off" enterkeyhint="search"><button type="button" class="svc-search-clear" data-svc-search-clear="mb" aria-label="ניקוי החיפוש" style="display:none;">✕</button></div>
             <div id="mbSvcList" style="display:flex; flex-direction:column; gap:8px;"></div>
             <button type="button" class="cat-back-btn mb-add-more-btn" onclick="showMbCategoryGrid()">+ הוספת טיפול נוסף</button>
           </div>
@@ -6507,14 +6517,16 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     if (svcView) svcView.style.display = 'block';
     const labelEl = document.getElementById('mbCatServicesLabel');
     if (labelEl) labelEl.textContent = cat;
+    svcSearchReset('mb', services.filter(s => s && s.category === cat).length);
     renderMbCategoryServiceList(cat);
   }
   function renderMbCategoryServiceList(cat){
     const listEl = document.getElementById('mbSvcList');
     if (!listEl) return;
     listEl.innerHTML = '';
-    servicesByDuration().forEach(({ s, i }) => {
-      if (s.category !== cat) return;
+    const mbRows = svcSearchFilter(servicesByDuration().filter(({ s }) => s.category === cat), svcSearchQuery('mb'));
+    svcSearchEmptyNote(listEl, 'mb', mbRows.length);
+    mbRows.forEach(({ s, i }) => {
       const selected = mbSelectedServices.some(sel => sel.svcIndex === i);
       const off = !isServiceAvailable(s);
       const el = document.createElement('div');
@@ -6615,14 +6627,16 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     if (svcView) svcView.style.display = 'block';
     const labelEl = document.getElementById('frCatServicesLabel');
     if (labelEl) labelEl.textContent = cat;
+    svcSearchReset('fr', services.filter(s => s && s.category === cat).length);
     renderFrCategoryServiceList(cat);
   }
   function renderFrCategoryServiceList(cat){
     const listEl = document.getElementById('frSvcList');
     if (!listEl) return;
     listEl.innerHTML = '';
-    servicesByDuration().forEach(({ s, i }) => {
-      if (s.category !== cat) return;
+    const frRows = svcSearchFilter(servicesByDuration().filter(({ s }) => s.category === cat), svcSearchQuery('fr'));
+    svcSearchEmptyNote(listEl, 'fr', frRows.length);
+    frRows.forEach(({ s, i }) => {
       const selected = frSelectedServices.some(sel => sel.svcIndex === i);
       const el = document.createElement('div');
       el.className = 'svc-card' + (selected ? ' selected' : '');
@@ -18859,7 +18873,84 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   function servicesByDuration(){
     return services.map((s, i) => ({ s, i })).filter(x => x.s)
       .sort((a, b) => ((Number(a.s.duration) || 0) - (Number(b.s.duration) || 0)) || (a.i - b.i));
-  }  function availableServicesOf(cat){
+  }
+  /* 229: חיפוש טיפול בתוך קטגוריה (בקשה של איילת 24.12). מקלידים "מפ" ומקבלים
+   * "מפשעה" ו"מפשעה + שחי". קודם מה שמתחיל במילים שהוקלדו, אחר כך מילה בשם
+   * שמתחילה בהן, ובסוף כל שם שמכיל אותן. בתוך כל קבוצה נשאר המיון לפי משך.
+   * לא משנה ניקוד, גרשיים, רווחים, + או אות סופית (ם/מ). התיבה מופיעה בכל
+   * קטגוריה, מתחת ל"חזרה לקטגוריות", ומתאפסת בכל כניסה לקטגוריה. רק כתיבה. */
+  const SVC_SEARCH_MIN = 1;
+  function svcSearchNorm(t){
+    return String(t == null ? '' : t).toLowerCase()
+      .replace(/[\u0591-\u05C7]/g, '')
+      .replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ');
+  }
+  function svcSearchCompact(t){ return svcSearchNorm(t).replace(/[^0-9a-z\u05D0-\u05EA]+/g, ''); }
+  function svcSearchQuery(prefix){
+    const inp = document.getElementById(prefix + 'SvcSearch');
+    const wrap = document.getElementById(prefix + 'SvcSearchWrap');
+    if (!inp || !wrap || wrap.style.display === 'none') return '';
+    return svcSearchCompact(inp.value);
+  }
+  // rows: [{s, i}] כבר מסוננים לקטגוריה וממוינים. מחזיר רק את המתאימים, לפי דירוג.
+  function svcSearchFilter(rows, q){
+    if (!q) return rows;
+    const ranked = [];
+    rows.forEach((r, pos) => {
+      const name = String((r.s && r.s.name) || '');
+      const compact = svcSearchCompact(name);
+      if (!compact.includes(q)) return;
+      let rank = 2;
+      if (compact.startsWith(q)) rank = 0;
+      else if (svcSearchNorm(name).split(/[^0-9a-z\u05D0-\u05EA]+/).some(w => w && w.startsWith(q))) rank = 1;
+      ranked.push({ r, rank, pos });
+    });
+    ranked.sort((a, b) => (a.rank - b.rank) || (a.pos - b.pos));
+    return ranked.map(x => x.r);
+  }
+  // בכניסה לקטגוריה: מציג/מסתיר את התיבה לפי מספר הטיפולים ומאפס אותה.
+  function svcSearchReset(prefix, count){
+    const inp = document.getElementById(prefix + 'SvcSearch');
+    const wrap = document.getElementById(prefix + 'SvcSearchWrap');
+    if (!inp || !wrap) return;
+    inp.value = '';
+    wrap.style.display = count >= SVC_SEARCH_MIN ? 'block' : 'none';
+    const clr = wrap.querySelector('[data-svc-search-clear]');
+    if (clr) clr.style.display = 'none';
+  }
+  function svcSearchEmptyNote(listEl, prefix, any){
+    if (any) return;
+    const inp = document.getElementById(prefix + 'SvcSearch');
+    const note = document.createElement('div');
+    note.className = 'svc-search-empty';
+    note.setAttribute('role', 'status');
+    note.textContent = 'לא נמצא טיפול בשם "' + ((inp && inp.value) || '').trim() + '" בקטגוריה הזו. אפשר למחוק חלק מהמילה או לחזור לקטגוריות.';
+    listEl.appendChild(note);
+  }
+  function svcSearchRerender(prefix){
+    if (prefix === 'cust'){ if (selectedCategoryForBooking) renderServiceListForCategory(selectedCategoryForBooking); }
+    else if (prefix === 'mb'){ if (typeof mbCurrentCategory !== 'undefined' && mbCurrentCategory) renderMbCategoryServiceList(mbCurrentCategory); }
+    else if (prefix === 'fr'){ if (typeof frCurrentCategory !== 'undefined' && frCurrentCategory) renderFrCategoryServiceList(frCurrentCategory); }
+  }
+  ['cust', 'mb', 'fr'].forEach(prefix => {
+    const bind = () => {
+      const inp = document.getElementById(prefix + 'SvcSearch');
+      if (!inp || inp.__svcSearchBound) return;
+      inp.__svcSearchBound = true;
+      const wrap = document.getElementById(prefix + 'SvcSearchWrap');
+      const clr = wrap && wrap.querySelector('[data-svc-search-clear]');
+      inp.addEventListener('input', () => {
+        if (clr) clr.style.display = inp.value ? 'block' : 'none';
+        svcSearchRerender(prefix);
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
+      if (clr) clr.addEventListener('click', () => {
+        inp.value = ''; clr.style.display = 'none';
+        svcSearchRerender(prefix); inp.focus();
+      });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+  });  function availableServicesOf(cat){
     const key = normalizeCategoryKey(cat);
     // מהקצר לארוך (16.10.2026): לקוחה רואה 20 דק' ואז 25, ולא לפי סדר ההוספה.
     // מיון יציב — טיפולים באותו אורך נשארים בסדר שבו הוגדרו.
@@ -18926,6 +19017,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     if (svcView) svcView.style.display = 'block';
     const labelEl = document.getElementById('catServicesLabel');
     if (labelEl) labelEl.textContent = cat;
+    svcSearchReset('cust', servicesByDuration().filter(({ s }) => s.category === cat && isServiceAvailable(s)).length);
     renderServiceListForCategory(cat);
     if (typeof renderStaffPicker === 'function') renderStaffPicker();
     if (typeof renderAvailableSlots === 'function') renderAvailableSlots();
@@ -18953,9 +19045,9 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     // מהקצר לארוך (16.10.2026) — זו הרשימה שהלקוחה באמת רואה. ב-112 המיון
     // נוסף רק ל-availableServicesOf, וכאן הרשימה נשארה לפי סדר ההוספה (טיפול
     // של 30 דק' שנוסף אחרון הופיע בסוף). המספור i נשאר המקורי — הבחירה לפיו.
-    servicesByDuration().forEach(({ s, i }) => {
-      if (s.category !== cat) return;
-      if (!isServiceAvailable(s)) return;   // כבוי — לא מוצג ללקוחה
+    const custRows = svcSearchFilter(servicesByDuration().filter(({ s }) => s.category === cat && isServiceAvailable(s)), svcSearchQuery('cust'));   // כבוי — לא מוצג ללקוחה
+    svcSearchEmptyNote(custList, 'cust', custRows.length);
+    custRows.forEach(({ s, i }) => {
       const selected = bkSelectedServices.some(sel => sel.svcIndex === i);
       const el = document.createElement('div');
       el.className = 'svc-card' + (selected ? ' selected' : '');
