@@ -7,7 +7,30 @@
 <!-- גרסת הקובץ. חייבת להישאר בתחילת הקובץ (ב-1,500 הבתים הראשונים): יומן
      פתוח קורא רק אותם כדי לדעת אם הועלתה גרסה חדשה, ומתרענן לבד. לעדכן יחד
      עם window.__APP_BUILD בכל העלאה. -->
-<meta name="app-build" content="2026-12-19 · 228">
+<meta name="app-build" content="2026-12-29 · 230">
+<script>
+  /* 230: תמונה בראש האתר (theme.heroPhoto). 'desk' = הדלפק המשותף בצבעי העסק,
+     כתובת = תמונה של העסק עצמו (אצל רותי). ריק = כמו היום. מוצב כאן כדי
+     שהתמונה תופיע כבר בציור הראשון, מהעיצוב השמור. */
+  window.HK_DESK_PHOTO = 'hk-desk.jpg';
+  window.__hkHeroPhotoValue = function(v){
+    if (v === 'desk') return 'desk';
+    if (typeof v === 'string' && /^https:\/\/[^\s"'()<>]+$/.test(v)) return v;
+    return '';
+  };
+  window.__hkPhotoEarly = function(theme, hasLogo){
+    try {
+      var v = window.__hkHeroPhotoValue(theme && theme.style ? theme.heroPhoto : '');
+      var r = document.documentElement;
+      r.classList.toggle('hk-photo', !!v);
+      r.classList.toggle('hk-photo-desk', v === 'desk');
+      r.classList.toggle('hk-photo-own', !!v && v !== 'desk');
+      r.classList.toggle('hk-photo-nologo', v === 'desk' && !hasLogo);
+      if (v) r.style.setProperty('--hk-photo', 'url("' + (v === 'desk' ? window.HK_DESK_PHOTO : v) + '")');
+      else r.style.removeProperty('--hk-photo');
+    } catch (e) {}
+  };
+</script>
 <script>
   /* 216: באתר של רותי (rutizolberg.com) — תוסף הנגישות של accessible.org.il במקום הכפתור
    * הכחול שלנו (nagish.js). בכל שאר העסקים הכול כמו קודם. ההגדרות שמישהי שמרה
@@ -224,6 +247,7 @@ window.__hkE = function(v){ return String(v == null ? '' : v).replace(/[&<>"']/g
       }
       if (t.hasContact) root.classList.add('contact-expected');
       if (t.theme && t.theme.style) window.__cachedTheme = t.theme;
+      if (window.__hkPhotoEarly) window.__hkPhotoEarly(t.theme, !!(t.logo || t.hasLogo));
       if (t.bizId) window.__cachedThemeBizId = t.bizId;
       // הלוגו מתחיל לרדת כבר עכשיו. אם הכותרת כבר על המסך — מציירים אותו
       // בה מיד; אחרת הסקריפט של הכותרת יאסוף אותו כשיגיע אליה.
@@ -3821,6 +3845,36 @@ body.th-on footer .brand{color:var(--th-ink-a11y, #6B2A2F) !important;}
 body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.today{color:var(--th-ink-a11y, var(--wine-deep, #6B2A2F)) !important;}
 body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(--th-ink-a11y, var(--wine-deep, #6B2A2F)) !important; color:#fff !important;}
 </style>
+<style id="hkHeroPhotoCss">
+  /* 230: תמונה בראש האתר. פס עליון, הקצה התחתון נמוג לרקע (בלי קו חתוך). */
+  html.hk-photo{--hk-ph:min(51vw, 62vh);}
+  html.hk-photo .hero{padding-top:calc(var(--hk-ph) + 6px) !important; min-height:0 !important;
+    justify-content:flex-start !important; padding-bottom:28px !important;}
+  html.hk-photo .hero::before{content:''; position:absolute; top:0; left:0; right:0; height:calc(var(--hk-ph) + 48px);
+    z-index:1; pointer-events:none; background:var(--hk-photo) center 6%/cover no-repeat;
+    -webkit-mask-image:linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0,0,0,.55) calc(100% - 70px), transparent 100%);
+            mask-image:linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0,0,0,.55) calc(100% - 70px), transparent 100%);}
+  /* הדלפק המשותף נצבע בצבע הראשי של העסק */
+  html.hk-photo-desk .hero::before{background:linear-gradient(var(--th-primary, #c9a0a0), var(--th-primary, #c9a0a0)), var(--hk-photo);
+    background-size:cover; background-position:center 6%; background-repeat:no-repeat; background-blend-mode:color;}
+  /* תמונה של העסק עצמו (עם הלוגו שלו): הלוגו העגול והשם הגדול כבר בתמונה */
+  html.hk-photo-own .hero-medallion, html.hk-photo-own #heroBizName{display:none !important;}
+  /* הרקע של העסק נשאר כמו שהוא; רק הקשת העליונה (הצהוב והקו הזהוב) מתחלפת בתמונה */
+  html.hk-photo .hero-ground::after, html.hk-photo .hero-ground > .fx-line{display:none !important;}
+  html.hk-photo .hero > .scroll-hint{display:none !important;}
+  /* דלפק משותף: הלוגו של העסק תלוי על הקיר, או השם אם אין לוגו */
+  html.hk-photo-desk:not(.hk-photo-nologo) .hero-medallion{position:absolute !important; z-index:2 !important; margin:0 !important;
+    top:calc(var(--hk-ph) * 0.07); left:50%; transform:translateX(-50%);
+    width:calc(var(--hk-ph) * 0.38) !important; height:calc(var(--hk-ph) * 0.38) !important; padding:0 !important;
+    box-shadow:0 0 0 3px rgba(255,255,255,.55), 0 6px 28px rgba(0,0,0,.18);}
+  html.hk-photo-desk.hk-photo-nologo #heroBizName{position:absolute !important; z-index:2 !important; margin:0 !important;
+    top:calc(var(--hk-ph) * 0.12); left:6%; right:6%; width:auto !important; max-width:none !important; display:block !important; transform:none !important; text-align:center !important;
+    font-size:clamp(26px, calc(var(--hk-ph) * 0.15), 92px) !important; line-height:1.05;
+    color:var(--th-primary-deep, #7a3b3b) !important; text-shadow:0 1px 0 rgba(255,255,255,.6), 0 4px 18px rgba(255,255,255,.55);}
+  html.hk-photo-desk.hk-photo-nologo #heroBizName *{color:inherit !important;}
+  html.hk-photo-desk.hk-photo-nologo #heroBizName .hero-name-text{display:block !important; width:100%; text-align:center; transform:none !important;}
+  @media (prefers-reduced-motion: reduce){ html.hk-photo .hero::before{transition:none;} }
+</style>
 </head>
 <body>
 <script>
@@ -3890,6 +3944,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       window.__cachedLogoZoom = Number(t.logoZoom) || 1;
     }
     if (t.theme && t.theme.style) window.__cachedTheme = t.theme;
+    if (window.__hkPhotoEarly) window.__hkPhotoEarly(t.theme, !!(t.logo || t.hasLogo));
     if (t.bizId) window.__cachedThemeBizId = t.bizId;
     window.__themeFromCache = true;
     return;
@@ -4924,6 +4979,10 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
             <input type="checkbox" id="themeFxDust" style="width:auto;" onchange="writeTheme({ fxDust: this.checked }); if (typeof showAdminToast === 'function') showAdminToast('✓ נשמר');">
             נצנוצי זהב עדינים שעולים על הרקע
           </label>
+          <div class="label" style="margin:22px 0 8px;">🖼 תמונה בראש האתר<span class="help-hint" onclick="toggleHelpHint(this, event)">?<span class="help-tip">פס תמונה בראש האתר של הלקוחות, שנמוג לתוך הרקע. "דלפק בצבעי העסק" נצבע לבד בצבע הראשי, עם הלוגו של העסק על הקיר. "תמונה שלי" מתאימה לתמונה שכבר יש בה את הלוגו של העסק. ההגדרה נפרדת לכל עסק, והיומן לא משתנה.</span></span></div>
+          <div id="themeHeroPhotoRow" class="theme-font-row"></div>
+          <input type="file" id="themeHeroPhotoFile" accept="image/*" style="display:none;" onchange="handleHeroPhotoUpload(event)">
+          <div id="themeHeroPhotoNote" style="font-size:11.5px; color:var(--panel-text-dim); margin-top:8px; line-height:1.8;"></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:18px;">
             <button type="button" class="template-btn" onclick="rereadLogoColors()">🔄 שאיבת הצבעים מהלוגו מחדש</button>
             <button type="button" class="template-btn" onclick="matchCategoryColorsToTheme()">🎨 התאמת צבעי הקטגוריות לעיצוב</button>
@@ -5039,7 +5098,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-12-24 · 229';
+        window.__APP_BUILD = '2026-12-29 · 230';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
@@ -12242,7 +12301,9 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     const logoFill = raw.logoFill === true;
     const logoZoom = (typeof raw.logoZoom === 'number' && raw.logoZoom >= 1 && raw.logoZoom <= 1.7) ? raw.logoZoom : 1;
     return { style: style, font: font, tone: tone, logoFill: logoFill, logoZoom: logoZoom, fxGlow: fxFlag(raw, 'fxGlow'), fxLine: fxFlag(raw, 'fxLine'), fxDust: fxFlag(raw, 'fxDust'),
-             logoFillV: raw.logoFillV || 0, primary: primary, secondary: secondary, palette: palette, logoColors: logoColors };
+             logoFillV: raw.logoFillV || 0, primary: primary, secondary: secondary, palette: palette, logoColors: logoColors,
+             heroPhoto: (window.__hkHeroPhotoValue ? window.__hkHeroPhotoValue(raw.heroPhoto) : ''),
+             heroPhotoOwn: (window.__hkHeroPhotoValue && window.__hkHeroPhotoValue(raw.heroPhotoOwn) !== 'desk' ? window.__hkHeroPhotoValue(raw.heroPhotoOwn) : '') };
   }
 
   function applySiteTheme(){
@@ -12307,6 +12368,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         body.classList.remove('th-on');
       }
       renderHeroMedallion(false);
+      renderHeroPhoto(null);
       renderHeroContact(false);
       renderHeroCatsLine(false);
       setSiteEntryMode(false);
@@ -12375,6 +12437,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       if (hasTheme) body.classList.add('th-' + th.style);
     }
     renderHeroMedallion(hasTheme);
+    renderHeroPhoto(hasTheme ? th : null);
     renderHeroContact(hasTheme);
     renderHeroCatsLine(hasTheme);
     if (hasTheme && branding && branding.theme) vaultTheme(branding.theme);
@@ -12514,6 +12577,13 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   window.__heroWaUrl = heroWaUrl;
   window.__heroMailUrl = heroMailUrl;
 
+  // 230: התמונה בראש האתר לפי העיצוב (theme.heroPhoto). בלי ערך — כלום לא משתנה.
+  function renderHeroPhoto(th){
+    try {
+      const logo = (typeof branding !== 'undefined' && branding && branding.logo) || '';
+      window.__hkPhotoEarly(th && th.style ? { style: th.style, heroPhoto: th.heroPhoto } : null, !!logo);
+    } catch (e) {}
+  }
   function renderHeroContact(hasTheme){
     const el = document.getElementById('heroContact');
     if (!el) return;
@@ -12772,6 +12842,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
     }
     const fillBox = document.getElementById('themeLogoFill');
     if (fillBox) fillBox.checked = !!th.logoFill;
+    renderHeroPhotoSettings(th);
     [['themeFxGlow', 'fxGlow'], ['themeFxLine', 'fxLine'], ['themeFxDust', 'fxDust']].forEach(function(p){
       const box = document.getElementById(p[0]);
       if (box) box.checked = !!th[p[1]];
@@ -12820,6 +12891,59 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
   }
   window.__renderThemeSettings = renderThemeSettings;
 
+  // 230: בחירת התמונה בראש האתר — בלי / דלפק בצבעי העסק / תמונה של העסק.
+  function renderHeroPhotoSettings(th){
+    const row = document.getElementById('themeHeroPhotoRow');
+    if (!row) return;
+    th = th || currentSiteTheme();
+    const cur = th.heroPhoto === 'desk' ? 'desk' : (th.heroPhoto ? 'own' : 'none');
+    const thumb = function(bg, extra){ return `<b style="display:block;width:64px;height:36px;border-radius:7px;margin:0 auto 4px;${bg};${extra||''}"></b>`; };
+    const own = th.heroPhotoOwn || (cur === 'own' ? th.heroPhoto : '');
+    const opts = [
+      { key: 'none', name: 'בלי תמונה', html: thumb('background:repeating-linear-gradient(45deg,rgba(0,0,0,.06) 0 6px,transparent 6px 12px)', 'border:1px dashed rgba(0,0,0,.25)') },
+      { key: 'desk', name: 'דלפק בצבעי העסק', html: thumb(`background:linear-gradient(${th.primary},${th.primary}),url('${HK_DESK_PHOTO}') center/cover;background-blend-mode:color`) },
+      { key: 'own', name: own ? 'תמונה שלי' : '+ תמונה שלי', html: own ? thumb(`background:url('${String(own).replace(/'/g, '%27')}') center/cover`) : thumb('background:rgba(0,0,0,.05)', 'border:1px dashed rgba(0,0,0,.25)') },
+    ];
+    row.innerHTML = opts.map(function(o){
+      return `<button type="button" class="theme-font-opt ${cur === o.key ? 'sel' : ''}" onclick="setHeroPhotoChoice('${o.key}')">${o.html}<span>${o.name}</span></button>`;
+    }).join('');
+    const note = document.getElementById('themeHeroPhotoNote');
+    if (note){
+      note.innerHTML = cur === 'own'
+        ? 'כדי להחליף את התמונה: <a href="#" onclick="document.getElementById(\'themeHeroPhotoFile\').click(); return false;">העלאת תמונה אחרת</a>. כדאי תמונה רחבה, שהלוגו בחלק העליון שלה.'
+        : (cur === 'desk' ? 'הדלפק נצבע לפי הצבע הראשי, ומשתנה איתו.' : 'האתר נראה כמו תמיד.');
+    }
+  }
+  function setHeroPhotoChoice(key){
+    const th = currentSiteTheme();
+    if (!th.style){
+      if (typeof showAdminToast === 'function') showAdminToast('קודם בוחרים סגנון למסך הפותח');
+      return;
+    }
+    if (key === 'own'){
+      if (!th.heroPhotoOwn){ const f = document.getElementById('themeHeroPhotoFile'); if (f) f.click(); return; }
+      writeTheme({ heroPhoto: th.heroPhotoOwn });
+    } else {
+      writeTheme({ heroPhoto: key === 'desk' ? 'desk' : '' });
+    }
+    if (typeof showAdminToast === 'function') showAdminToast('✓ נשמר');
+  }
+  function handleHeroPhotoUpload(event){
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (typeof showAdminToast === 'function') showAdminToast('מעלה את התמונה…');
+    readImageCompressed(file, function(url){
+      event.target.value = '';
+      // רק קישור לקובץ ב-Storage, אף פעם לא התמונה עצמה בתוך המסמך של העסק
+      if (!window.__hkHeroPhotoValue(url) || window.__hkHeroPhotoValue(url) === 'desk'){
+        if (typeof showAdminToast === 'function') showAdminToast('⚠ התמונה לא עלתה. כדאי לנסות שוב בעוד רגע.');
+        return;
+      }
+      writeTheme({ heroPhoto: url, heroPhotoOwn: url });
+      if (typeof showAdminToast === 'function') showAdminToast('✓ התמונה נשמרה');
+    }, { maxDim: 1800, quality: 0.82, mime: 'image/jpeg', storageFolder: 'public/branding' });
+  }
+
   function writeTheme(patch){
     const th = currentSiteTheme();
     if (branding.themeRemoved) delete branding.themeRemoved;
@@ -12839,6 +12963,9 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
       secondary: next.secondary,
       palette: next.palette || [],
       logoColors: next.logoColors || [],
+      // 230: התמונה בראש האתר נשמרת גם כשמשנים משהו אחר בעיצוב
+      heroPhoto: next.heroPhoto || '',
+      heroPhotoOwn: next.heroPhotoOwn || '',
     };
     applySiteTheme();
     renderThemeSettings();
