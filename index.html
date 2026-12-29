@@ -7,7 +7,7 @@
 <!-- גרסת הקובץ. חייבת להישאר בתחילת הקובץ (ב-1,500 הבתים הראשונים): יומן
      פתוח קורא רק אותם כדי לדעת אם הועלתה גרסה חדשה, ומתרענן לבד. לעדכן יחד
      עם window.__APP_BUILD בכל העלאה. -->
-<meta name="app-build" content="2026-12-29 · 231">
+<meta name="app-build" content="2026-12-29 · 232">
 <script>
   /* 230: תמונה בראש האתר (theme.heroPhoto). 'desk' = הדלפק המשותף בצבעי העסק,
      כתובת = תמונה של העסק עצמו (אצל רותי). ריק = כמו היום. מוצב כאן כדי
@@ -3848,22 +3848,14 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
 <style id="hkHeroPhotoCss">
   /* 230: תמונה בראש האתר. פס עליון, הקצה התחתון נמוג לרקע (בלי קו חתוך). */
   /* 231: כל התמונה נראית, כולל הבסיס הזהוב של הדלפק; רק הרצפה נמוגה לרקע.
-     רוחב התמונה מוגבל כך שבמחשב הכפתורים ו"קביעת תור" נשארים במסך; בצדדים היא נמוגה לרקע. */
-  html.hk-photo{--hk-pw:min(100vw, calc(66vh * 1.955)); --hk-ph:calc(var(--hk-pw) * 0.5115);}
+     232: לכל רוחב המסך גם במחשב (איילת: בלי צדדים נמוגים, שלא ייראה מודבק). */
+  html.hk-photo{--hk-pw:100vw; --hk-ph:calc(var(--hk-pw) * 0.5115);}
   html.hk-photo .hero{padding-top:calc(var(--hk-ph) + 4px) !important; min-height:0 !important;
     justify-content:flex-start !important; padding-bottom:28px !important;}
-  html.hk-photo .hero::before{content:''; position:absolute; top:0; left:50%; width:var(--hk-pw); transform:translateX(-50%);
+  html.hk-photo .hero::before{content:''; position:absolute; top:0; left:0; right:0;
     height:var(--hk-ph); z-index:1; pointer-events:none; background:var(--hk-photo) center top/100% 100% no-repeat;
     -webkit-mask-image:linear-gradient(to bottom, #000 0, #000 95.5%, transparent 100%);
             mask-image:linear-gradient(to bottom, #000 0, #000 95.5%, transparent 100%);}
-  /* מסך רחב: התמונה לא ממלאת את כל הרוחב, אז גם הצדדים נמוגים (בלי קו חתוך) */
-  @media (min-aspect-ratio: 129/100){
-    html.hk-photo .hero::before{
-      -webkit-mask-image:linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(to bottom, #000 0, #000 95.5%, transparent 100%);
-      -webkit-mask-composite:source-in;
-              mask-image:linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(to bottom, #000 0, #000 95.5%, transparent 100%);
-              mask-composite:intersect;}
-  }
   /* הדלפק המשותף נצבע בצבע הראשי של העסק */
   html.hk-photo-desk .hero::before{background:linear-gradient(var(--th-primary, #c9a0a0), var(--th-primary, #c9a0a0)), var(--hk-photo);
     background-size:100% 100%; background-position:center top; background-repeat:no-repeat; background-blend-mode:color;}
@@ -5108,7 +5100,7 @@ body.th-on:not(.admin-mode) #miniCalGrid .cal-day-cell.selected{background:var(-
         גרסת המערכת: <span id="appBuildStamp" style="font-variant-numeric:tabular-nums;">—</span>
       </div>
       <script>
-        window.__APP_BUILD = '2026-12-29 · 231';
+        window.__APP_BUILD = '2026-12-29 · 232';
         (function(){ var el = document.getElementById('appBuildStamp'); if (el) el.textContent = window.__APP_BUILD; })();
       </script>
     </div>
